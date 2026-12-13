@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>漫畫分鏡產生器 Comic Maker</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;background:#1d1626;color:#f7f0ff}
+header{padding:14px 16px 6px}h1{margin:0;font-size:24px}header p{margin:4px 0;color:#c4aede;font-size:13px}
+main{display:flex;flex-wrap:wrap;gap:12px;padding:10px 14px;max-width:1200px;margin:auto}
+.panel{background:#2a1f3d;border:1px solid #463364;border-radius:14px;padding:12px}
+#stage{flex:2 1 380px}.side{flex:1 1 280px;display:flex;flex-direction:column;gap:12px}
+button,select,input[type=text],input[type=color],textarea{background:#3a2a57;color:#fff;border:1px solid #5c448a;border-radius:9px;padding:7px 10px;font-size:14px}
+button{cursor:pointer}button.on{background:#ffd166;color:#3a2400;border-color:#ffd166;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+h2{font-size:15px;margin:0 0 8px;color:#ffd166}label{font-size:13px;color:#d8c8f2}
+input[type=range]{accent-color:#ffd166}
+#pageWrap{overflow:auto;text-align:center;background:#140f1f;border-radius:10px;padding:10px}
+#page{position:relative;margin:auto;background:#fff;color:#111;box-shadow:0 6px 24px #000a;touch-action:none}
+.panelBox{position:absolute;border:3px solid #111;overflow:hidden;cursor:pointer}
+.panelBox.sel{outline:3px solid #ff5d8f;outline-offset:-3px}
+.panelBox .scene{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;align-content:center;pointer-events:none}
+.panelBox .cap{position:absolute;left:0;right:0;bottom:0;background:#000a;color:#fff;font-size:13px;padding:3px 6px;text-align:center;pointer-events:none}
+.el{position:absolute;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;line-height:1.25}
+.el.sel{outline:2px dashed #ff5d8f;outline-offset:2px}
+.bubble{background:#fff;border:2.5px solid #111;border-radius:50%;padding:10px 14px;text-align:center;max-width:220px;word-break:break-word}
+.bubble::after{content:"";position:absolute;width:14px;height:14px;background:#fff;border-right:2.5px solid #111;border-bottom:2.5px solid #111;transform:rotate(45deg)}
+.bubble.tail-down::after{left:45%;bottom:-9px}.bubble.tail-left::after{left:-9px;top:45%;transform:rotate(135deg)}
+.bubble.tail-right::after{right:-9px;top:45%;transform:rotate(-45deg)}.bubble.tail-up::after{left:45%;top:-9px;transform:rotate(225deg)}
+.thought{background:#fff;border:2.5px dashed #111;border-radius:50%;padding:10px 14px;text-align:center;max-width:220px;word-break:break-word}
+.narration{background:#fff8d6;border:2.5px solid #111;padding:7px 10px;max-width:240px;word-break:break-word}
+.sticker{line-height:1}.effect{font-weight:900;color:#e63946;-webkit-text-stroke:1px #111;transform:rotate(-8deg)}
+.emojiBtn{font-size:22px;padding:4px 7px}
+footer{padding:16px;font-size:12px;color:#a68fc7;max-width:1200px;margin:auto;line-height:1.7}
+#prompt{font-size:14px;background:#3a2a57;border-radius:10px;padding:9px;min-height:20px}
+@media print{header,.side,footer,#stage .row{display:none}body{background:#fff}#pageWrap{background:#fff}}
+</style></head><body>
+<header><h1>💬 漫畫分鏡產生器</h1><p>選版型、擺場景、加對話泡泡與效果字，拼出你的四格漫畫！</p></header>
+<main>
+<section class="panel" id="stage">
+<div class="row"><label>標題 <input type="text" id="titleIn" value="我的漫畫" size="14"></label>
+<label>作者 <input type="text" id="authorIn" value="" placeholder="你的名字" size="10"></label></div>
+<div class="row" id="layouts"></div>
+<div id="pageWrap"><div id="page"></div></div>
+<div class="row"><button id="expPng">⬇ 匯出 PNG</button><button id="printBtn">🖨 列印</button>
+<button id="undoBtn">↩ 復原</button><button id="clearBtn">🗑 清除元素</button></div>
+<div class="row"><button id="saveBtn">儲存到本機</button><button id="loadBtn">載入本機存檔</button>
+<span id="msg" role="status" style="font-size:13px;color:#8be9a8"></span></div>
+</section>
+<div class="side">
+<section class="panel"><h2>🎲 隨機劇情靈感</h2><div id="prompt">按按鈕抽一個故事開頭！</div>
+<div class="row"><button id="promptBtn">🎲 抽靈感</button></div></section>
+<section class="panel"><h2>🖼 選取的格子</h2>
+<div class="row"><label>背景色 <input type="color" id="panelBg" value="#bde0fe"></label>
+<label>漸層 <select id="panelGrad"><option value="">無</option><option value="sky">天空</option>
+<option value="sunset">夕陽</option><option value="night">夜空</option><option value="forest">森林</option>
+<option value="candy">糖果</option></select></label></div>
+<div class="row"><label>場景 emoji <input type="text" id="panelScene" size="12" placeholder="例：🏠🌳☀️"></label>
+<label>大小 <input type="range" id="sceneSize" min="24" max="110" value="56"></label></div>
+<div class="row"><label>格子旁白 <input type="text" id="panelCap" size="18" placeholder="例：那一天早上…"></label></div>
+</section>
+<section class="panel"><h2>💬 對話與旁白</h2>
+<div class="row"><input type="text" id="bubbleText" value="你好！" size="16"></div>
+<div class="row"><button id="addBubble">💬 對話泡泡</button><button id="addThought">💭 思考泡泡</button>
+<button id="addNarration">📜 旁白框</button></div>
+</section>
+<section class="panel"><h2>✨ 貼紙與效果字</h2>
+<div class="row" id="catTabs"></div><div class="row" id="emojiGrid"></div></section>
+<section class="panel"><h2>🎛 選取的元素</h2>
+<div class="row"><label>文字 <input type="text" id="elText" size="16"></label></div>
+<div class="row"><label>大小 <input type="range" id="elSize" min="12" max="120" value="36"></label>
+<label>尾巴 <select id="elTail"><option value="down">下</option><option value="left">左</option>
+<option value="right">右</option><option value="up">上</option></select></label></div>
+<div class="row"><button id="elDup">複製</button><button id="elDel">刪除</button>
+<button id="elUp">⬆ 上移</button><button id="elDown">⬇ 下移</button></div>
+<p style="font-size:12px;color:#c4aede">直接拖曳頁面上的泡泡／貼紙即可移動位置。</p>
+</section>
+</div>
+</main>
+<footer>免責聲明與隱私：本工具僅供創作與教育用途，隨機劇情靈感為虛構範例。所有內容皆在本機處理、<b>不上傳</b>任何作品至伺服器；存檔僅保存在你瀏覽器的 localStorage，清除瀏覽器資料即會刪除。匯出 PNG 由你的裝置直接產生下載，請自行備份。</footer>
+<script>
+"use strict";
+const GRADIENTS={sky:["#8ecae6","#e0f7ff"],sunset:["#ff9e5e","#ffd6a5"],night:["#1b263b","#415a77"],
+forest:["#74c69d","#d8f3dc"],candy:["#ffc8dd","#ffafcc"]};
+function grid(cols,rows){const p=[];for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)
+ p.push({x:c/cols,y:r/rows,w:1/cols,h:1/rows});return p}
+const LAYOUTS=[
+{id:"one",name:"1 格（直）",orientation:"portrait",panels:grid(1,1)},
+{id:"two-v",name:"2 格（直）",orientation:"portrait",panels:grid(1,2)},
+{id:"two-h",name:"2 格（橫）",orientation:"landscape",panels:grid(2,1)},
+{id:"three-v",name:"3 格（直）",orientation:"portrait",panels:grid(1,3)},
+{id:"four-v",name:"4 格（直）",orientation:"portrait",panels:grid(1,4)},
+{id:"four-grid",name:"4 格（田字）",orientation:"portrait",panels:grid(2,2)},
+{id:"six-grid",name:"6 格（2×3）",orientation:"portrait",panels:grid(2,3)},
+{id:"six-h",name:"6 格（橫 3×2）",orientation:"landscape",panels:grid(3,2)},
+{id:"hero",name:"大圖＋2 小格",orientation:"portrait",panels:[
+ {x:0,y:0,w:1,h:.55},{x:0,y:.55,w:.5,h:.45},{x:.5,y:.55,w:.5,h:.45}]}];
+const CATEGORIES={
+"人物":["🧑","👧","👦","👵","👴","🦸","🧙","👮","🧑‍🚀","🤖","👽","🐱"],
+"表情":["😀","😂","😱","😍","😴","🤔","😡","🥺","😎","🤯","❤️","💢"],
+"動物":["🐶","🐱","🐰","🦊","🐼","🦁","🐸","🦉","🐢","🦋","🐙","🦖"],
+"道具":["🏠","🌳","☀️","🌙","⭐","☁️","🚗","🚀","🍰","🎁","⚔️","🛡️","💣","🔑","📱","🎈"],
+"效果字":["咚！","砰！","轟！","唰！","啪！","哇！","嘿！","咻～","登登！","！？"]};
+const PROMPTS={
+who:["一隻會說話的貓","迷路的外星人","怕黑的機器人","退休的超級英雄","會魔法的奶奶","遲到的忍者","愛吃珍珠奶茶的恐龍","住在冰箱裡的小精靈"],
+where:["在夜市裡","在月球基地","在學校屋頂","在海底郵局","在下雨的公車站","在圖書館的禁書區","在雲朵做的城堡"],
+what:["發現了一扇不該打開的門","把最重要的東西弄丟了","收到一封來自未來的信","被誤認為是名人","參加了一場奇怪的比賽","聽見了只有自己聽得到的聲音","決定今天要做一件大事"]};
+let seq=1;
+const PAGE_W=720;
+function pageH(layout){return layout.orientation==="landscape"?500:900}
+function defaultPanel(){return{bg:"#bde0fe",gradient:"",scene:"",sceneSize:56,caption:""}}
+const S={layoutId:"four-v",title:"我的漫畫",author:"",panels:[],elements:[],
+selectedPanel:0,selectedId:null,category:"人物"};
+let undoStack=[];
+function layout(){return LAYOUTS.find(l=>l.id===S.layoutId)||LAYOUTS[0]}
+function snapshot(){return JSON.stringify({layoutId:S.layoutId,title:S.title,author:S.author,
+ panels:S.panels,elements:S.elements})}
+function pushHistory(){undoStack.push(snapshot());if(undoStack.length>60)undoStack.shift()}
+function undo(){if(!undoStack.length)return false;const o=JSON.parse(undoStack.pop());
+ S.layoutId=o.layoutId;S.title=o.title;S.author=o.author;S.panels=o.panels;S.elements=o.elements;
+ S.selectedId=null;renderAll();return true}
+function setLayout(id,opts){opts=opts||{};const L=LAYOUTS.find(l=>l.id===id);if(!L)return false;
+ if(!opts.noHistory)pushHistory();S.layoutId=id;
+ const old=S.panels;S.panels=L.panels.map((p,i)=>old[i]||defaultPanel());
+ S.selectedPanel=Math.min(S.selectedPanel,S.panels.length-1);renderAll();return true}
+function addElement(el,opts){opts=opts||{};if(!opts.noHistory)pushHistory();
+ const e=Object.assign({id:seq++,kind:"sticker",text:"⭐",x:120,y:120,size:48,tail:"down"},el);
+ S.elements.push(e);S.selectedId=e.id;renderAll();return e}
+function findElement(id){return S.elements.find(e=>e.id===id)||null}
+function moveElement(id,x,y,opts){opts=opts||{};const e=findElement(id);if(!e)return false;
+ if(!opts.noHistory)pushHistory();e.x=x;e.y=y;renderAll();return true}
+function resizeElement(id,size){const e=findElement(id);if(!e)return false;
+ pushHistory();e.size=Math.max(10,Math.min(200,size));renderAll();return true}
+function deleteElement(id){const i=S.elements.findIndex(e=>e.id===id);if(i<0)return false;
+ pushHistory();S.elements.splice(i,1);if(S.selectedId===id)S.selectedId=null;renderAll();return true}
+function duplicateElement(id){const e=findElement(id);if(!e)return null;pushHistory();
+ const c=JSON.parse(JSON.stringify(e));c.id=seq++;c.x+=24;c.y+=24;
+ S.elements.push(c);S.selectedId=c.id;renderAll();return c}
+function reorderElement(id,dir){const i=S.elements.findIndex(e=>e.id===id),j=i+dir;
+ if(i<0||j<0||j>=S.elements.length)return false;pushHistory();
+ const t=S.elements[i];S.elements[i]=S.elements[j];S.elements[j]=t;renderAll();return true}
+function setPanel(i,patch){if(!S.panels[i])return false;Object.assign(S.panels[i],patch);renderAll();return true}
+function randomPrompt(rand){const r=rand||Math.random;
+ const pick=a=>a[Math.floor(r()*a.length)];
+ return pick(PROMPTS.who)+pick(PROMPTS.where)+pick(PROMPTS.what)+"。"}
+function buildRenderPlan(){const L=layout(),H=pageH(L),ops=[];
+ ops.push({op:"bg",x:0,y:0,w:PAGE_W,h:H,color:"#ffffff"});
+ ops.push({op:"title",text:S.title,x:PAGE_W/2,y:44,size:36,align:"center"});
+ if(S.author)ops.push({op:"author",text:"作者："+S.author,x:PAGE_W-24,y:44,size:18,align:"right"});
+ const top=64,ph=H-top-16;
+ L.panels.forEach((p,i)=>{const d=S.panels[i]||defaultPanel();
+  const x=16+p.x*(PAGE_W-32),y=top+p.y*ph,w=p.w*(PAGE_W-32),h=p.h*ph;
+  ops.push({op:"panel",index:i,x,y,w,h,bg:d.bg,gradient:d.gradient||"",
+   scene:d.scene||"",sceneSize:d.sceneSize||56,caption:d.caption||""})});
+ S.elements.forEach(e=>ops.push({op:"element",id:e.id,kind:e.kind,text:e.text,
+  x:e.x,y:e.y+top,size:e.size,tail:e.tail||"down"}));
+ return{width:PAGE_W,height:H,ops}}
+function wrapText(ctx,text,maxW){const lines=[];let line="";
+ for(const ch of String(text)){if(ctx.measureText(line+ch).width>maxW&&line){lines.push(line);line=ch}else line+=ch}
+ if(line)lines.push(line);return lines}
+function renderToCanvas(canvas){const plan=buildRenderPlan();
+ canvas.width=plan.width;canvas.height=plan.height;
+ const ctx=canvas.getContext&&canvas.getContext("2d");if(!ctx)return plan;
+ ctx.textBaseline="middle";
+ for(const o of plan.ops){
+  if(o.op==="bg"){ctx.fillStyle=o.color;ctx.fillRect(o.x,o.y,o.w,o.h)}
+  else if(o.op==="title"||o.op==="author"){ctx.fillStyle="#111";
+   ctx.font=(o.op==="title"?"bold ":"")+o.size+"px sans-serif";ctx.textAlign=o.align;
+   ctx.fillText(o.text,o.x,o.y)}
+  else if(o.op==="panel"){
+   if(o.gradient&&GRADIENTS[o.gradient]){const g=ctx.createLinearGradient(o.x,o.y,o.x,o.y+o.h);
+    g.addColorStop(0,GRADIENTS[o.gradient][0]);g.addColorStop(1,GRADIENTS[o.gradient][1]);ctx.fillStyle=g}
+   else ctx.fillStyle=o.bg;
+   ctx.fillRect(o.x,o.y,o.w,o.h);
+   if(o.scene){ctx.font=o.sceneSize+"px sans-serif";ctx.textAlign="center";
+    const chars=[...o.scene];const per=Math.max(1,Math.floor(o.w/(o.sceneSize*1.1)));
+    chars.forEach((c,i)=>{const col=i%per,row=Math.floor(i/per);
+     const rows=Math.ceil(chars.length/per);
+     ctx.fillText(c,o.x+o.w/2+(col-(Math.min(per,chars.length)-1)/2)*o.sceneSize*1.1,
+      o.y+o.h/2+(row-(rows-1)/2)*o.sceneSize*1.15)})}
+   ctx.strokeStyle="#111";ctx.lineWidth=3;ctx.strokeRect(o.x,o.y,o.w,o.h);
+   if(o.caption){ctx.fillStyle="rgba(0,0,0,.65)";ctx.fillRect(o.x,o.y+o.h-30,o.w,30);
+    ctx.fillStyle="#fff";ctx.font="16px sans-serif";ctx.textAlign="center";
+    ctx.fillText(o.caption,o.x+o.w/2,o.y+o.h-15)}}
+  else if(o.op==="element"){
+   ctx.textAlign="center";
+   if(o.kind==="sticker"){ctx.font=o.size+"px sans-serif";ctx.fillText(o.text,o.x,o.y)}
+   else if(o.kind==="effect"){ctx.save();ctx.translate(o.x,o.y);ctx.rotate(-.14);
+    ctx.font="900 "+o.size+"px sans-serif";ctx.lineWidth=4;ctx.strokeStyle="#111";
+    ctx.strokeText(o.text,0,0);ctx.fillStyle="#e63946";ctx.fillText(o.text,0,0);ctx.restore()}
+   else{ctx.font=o.size+"px sans-serif";
+    const lines=wrapText(ctx,o.text,190);
+    const w=Math.min(220,Math.max(...lines.map(l=>ctx.measureText(l).width))+36);
+    const h=lines.length*o.size*1.3+24;
+    ctx.fillStyle=o.kind==="narration"?"#fff8d6":"#ffffff";ctx.strokeStyle="#111";ctx.lineWidth=2.5;
+    if(o.kind==="narration"){ctx.fillRect(o.x-w/2,o.y-h/2,w,h);ctx.strokeRect(o.x-w/2,o.y-h/2,w,h)}
+    else{ctx.beginPath();ctx.ellipse(o.x,o.y,w/2,h/2,0,0,Math.PI*2);ctx.fill();
+     if(o.kind==="thought")ctx.setLineDash([6,5]);ctx.stroke();ctx.setLineDash([]);
+     if(o.kind==="bubble"){ctx.beginPath();
+      const tx=o.tail==="left"?o.x-w/2:o.tail==="right"?o.x+w/2:o.x;
+      const ty=o.tail==="up"?o.y-h/2:o.tail==="down"?o.y+h/2:o.y;
+      ctx.moveTo(tx-8,ty);ctx.lineTo(tx+ (o.tail==="left"?-18:o.tail==="right"?18:0),
+       ty+(o.tail==="up"?-18:o.tail==="down"?18:0));ctx.lineTo(tx+8,ty);
+      ctx.fillStyle="#fff";ctx.fill();ctx.stroke()}}
+    ctx.fillStyle="#111";
+    lines.forEach((l,i)=>ctx.fillText(l,o.x,o.y+(i-(lines.length-1)/2)*o.size*1.3))}}}
+ return plan}
+function serialize(){return JSON.stringify({app:"comic-maker",version:1,layoutId:S.layoutId,
+ title:S.title,author:S.author,panels:S.panels,elements:S.elements})}
+function load(json){const o=typeof json==="string"?JSON.parse(json):json;
+ if(!o||!Array.isArray(o.panels))throw new Error("格式錯誤");
+ pushHistory();S.layoutId=o.layoutId||"four-v";S.title=o.title||"";S.author=o.author||"";
+ S.panels=o.panels;S.elements=o.elements||[];
+ seq=S.elements.reduce((a,e)=>Math.max(a,e.id),0)+1;S.selectedId=null;renderAll();return true}
+/* ---- DOM render ---- */
+const $=id=>document.getElementById(id);
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function render(){const page=$("page");if(!page)return;const L=layout(),H=pageH(L);
+ const wrapW=Math.min(PAGE_W,($("pageWrap").clientWidth||PAGE_W)-20);
+ const scale=wrapW/PAGE_W;
+ page.style.width=wrapW+"px";page.style.height=(H*scale)+"px";
+ const top=64*scale,ph=(H-80)*scale;
+ let html=`<div style="text-align:center;font-weight:800;font-size:${30*scale}px;padding-top:${8*scale}px">${esc(S.title)}</div>`+
+  (S.author?`<div style="position:absolute;right:14px;top:${12*scale}px;font-size:${15*scale}px">作者：${esc(S.author)}</div>`:"");
+ L.panels.forEach((p,i)=>{const d=S.panels[i]||defaultPanel();
+  const bg=d.gradient&&GRADIENTS[d.gradient]?
+   `linear-gradient(${GRADIENTS[d.gradient][0]},${GRADIENTS[d.gradient][1]})`:d.bg;
+  html+=`<div class="panelBox ${i===S.selectedPanel?"sel":""}" data-panel="${i}" style="left:${(16+p.x*(PAGE_W-32))*scale}px;top:${top+p.y*ph}px;width:${p.w*(PAGE_W-32)*scale}px;height:${p.h*ph}px;background:${bg}">`+
+   `<div class="scene" style="font-size:${(d.sceneSize||56)*scale}px">${esc(d.scene||"")}</div>`+
+   (d.caption?`<div class="cap">${esc(d.caption)}</div>`:"")+`</div>`});
+ S.elements.forEach(e=>{
+  const cls=e.kind==="bubble"?`bubble tail-${e.tail||"down"}`:e.kind;
+  html+=`<div class="el ${cls} ${e.id===S.selectedId?"sel":""}" data-el="${e.id}" style="left:${e.x*scale}px;top:${(e.y+64)*scale}px;font-size:${e.size*scale}px;transform:translate(-50%,-50%)${e.kind==="effect"?" rotate(-8deg)":""}">${esc(e.text)}</div>`});
+ page.innerHTML=html;page.dataset.scale=scale;
+ page.querySelectorAll("[data-panel]").forEach(el=>el.onclick=()=>{
+  S.selectedPanel=+el.dataset.panel;syncPanelInputs();render()});
+ page.querySelectorAll("[data-el]").forEach(el=>{
+  el.addEventListener("pointerdown",ev=>{ev.preventDefault();ev.stopPropagation();
+   S.selectedId=+el.dataset.el;syncElementInputs();
+   const sc=parseFloat(page.dataset.scale),r=page.getBoundingClientRect();
+   const e=findElement(S.selectedId);pushHistory();
+   const move=mv=>{e.x=(mv.clientX-r.left)/sc;e.y=(mv.clientY-r.top)/sc-64;render()};
+   const up=()=>{document.removeEventListener("pointermove",move);
+    document.removeEventListener("pointerup",up)};
+   document.addEventListener("pointermove",move);
+   document.addEventListener("pointerup",up);render()})});
+ $("layouts").innerHTML=LAYOUTS.map(l=>
+  `<button data-layout="${l.id}" class="${l.id===S.layoutId?"on":""}">${l.name}</button>`).join("");
+ document.querySelectorAll("[data-layout]").forEach(b=>b.onclick=()=>setLayout(b.dataset.layout))}
+function syncPanelInputs(){const d=S.panels[S.selectedPanel];if(!d)return;
+ $("panelBg").value=d.bg;$("panelGrad").value=d.gradient||"";
+ $("panelScene").value=d.scene||"";$("sceneSize").value=d.sceneSize||56;
+ $("panelCap").value=d.caption||""}
+function syncElementInputs(){const e=findElement(S.selectedId);if(!e)return;
+ $("elText").value=e.text;$("elSize").value=e.size;$("elTail").value=e.tail||"down"}
+function renderEmoji(){$("catTabs").innerHTML=Object.keys(CATEGORIES).map(c=>
+  `<button data-cat="${c}" class="${c===S.category?"on":""}">${c}</button>`).join("");
+ document.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{S.category=b.dataset.cat;renderEmoji()});
+ $("emojiGrid").innerHTML=CATEGORIES[S.category].map(t=>
+  `<button class="emojiBtn" data-emoji="${esc(t)}">${esc(t)}</button>`).join("");
+ document.querySelectorAll("[data-emoji]").forEach(b=>b.onclick=()=>{
+  const t=b.dataset.emoji;
+  addElement({kind:S.category==="效果字"?"effect":"sticker",text:t,
+   x:PAGE_W/2,y:200,size:S.category==="效果字"?52:56})})}
+function renderAll(){render();renderEmoji()}
+function msg(t){$("msg").textContent=t}
+function init(){
+ S.panels=layout().panels.map(()=>defaultPanel());
+ S.panels[0].scene="🏠🌳☀️";S.panels[0].caption="那一天早上…";
+ if(S.panels[1]){S.panels[1].scene="🐱💭";S.panels[1].gradient="sky"}
+ addElement({kind:"bubble",text:"今天也要加油！",x:480,y:110,size:24},{noHistory:true});
+ S.selectedId=null;undoStack=[];
+ $("titleIn").oninput=e=>{S.title=e.target.value;render()};
+ $("authorIn").oninput=e=>{S.author=e.target.value;render()};
+ $("promptBtn").onclick=()=>{$("prompt").textContent=randomPrompt()};
+ const upd=patch=>setPanel(S.selectedPanel,patch);
+ $("panelBg").oninput=e=>upd({bg:e.target.value,gradient:""});
+ $("panelGrad").onchange=e=>upd({gradient:e.target.value});
+ $("panelScene").oninput=e=>upd({scene:e.target.value});
+ $("sceneSize").oninput=e=>upd({sceneSize:+e.target.value});
+ $("panelCap").oninput=e=>upd({caption:e.target.value});
+ const addB=kind=>()=>addElement({kind,text:$("bubbleText").value||"…",
+  x:PAGE_W/2,y:180,size:24});
+ $("addBubble").onclick=addB("bubble");$("addThought").onclick=addB("thought");
+ $("addNarration").onclick=addB("narration");
+ $("elText").oninput=e=>{const el=findElement(S.selectedId);if(el){el.text=e.target.value;render()}};
+ $("elSize").oninput=e=>{const el=findElement(S.selectedId);if(el){el.size=+e.target.value;render()}};
+ $("elTail").onchange=e=>{const el=findElement(S.selectedId);if(el){el.tail=e.target.value;render()}};
+ $("elDel").onclick=()=>{if(S.selectedId)deleteElement(S.selectedId)};
+ $("elDup").onclick=()=>{if(S.selectedId)duplicateElement(S.selectedId)};
+ $("elUp").onclick=()=>{if(S.selectedId)reorderElement(S.selectedId,1)};
+ $("elDown").onclick=()=>{if(S.selectedId)reorderElement(S.selectedId,-1)};
+ $("undoBtn").onclick=undo;
+ $("clearBtn").onclick=()=>{if(confirm("確定清除全部泡泡與貼紙？")){
+  pushHistory();S.elements=[];S.selectedId=null;renderAll()}};
+ $("expPng").onclick=()=>{const c=document.createElement("canvas");renderToCanvas(c);
+  const a=document.createElement("a");a.href=c.toDataURL("image/png");
+  a.download="comic.png";a.click()};
+ $("printBtn").onclick=()=>window.print();
+ $("saveBtn").onclick=()=>{try{localStorage.setItem("comic-maker-save",serialize());
+  msg("✅ 已儲存到本機")}catch(e){msg("儲存失敗："+e.message)}};
+ $("loadBtn").onclick=()=>{const j=localStorage.getItem("comic-maker-save");
+  if(!j){msg("沒有本機存檔");return}
+  try{load(j);$("titleIn").value=S.title;$("authorIn").value=S.author;
+   syncPanelInputs();msg("✅ 已載入")}catch(e){msg("載入失敗："+e.message)}};
+ window.addEventListener("resize",render);
+ syncPanelInputs();renderAll();
+}
+window.__app={state:S,LAYOUTS,CATEGORIES,GRADIENTS,PROMPTS,setLayout,addElement,findElement,
+ moveElement,resizeElement,deleteElement,duplicateElement,reorderElement,setPanel,
+ randomPrompt,buildRenderPlan,renderToCanvas,serialize,load,undo,PAGE_W,pageH};
+if(document.body)init();else document.addEventListener("DOMContentLoaded",init);
+</script></body></html>
